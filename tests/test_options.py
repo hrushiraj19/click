@@ -1180,6 +1180,35 @@ def test_missing_envvar(runner):
     assert "Error: Missing option '--foo'." in result.output
 
 
+def test_missing_envvar_auto_prefix(runner):
+    @click.command(context_settings={"auto_envvar_prefix": "MYAPP"})
+    @click.option("--port", type=int, required=True, show_envvar=True)
+    @click.option(
+        "--no-auto",
+        type=int,
+        required=True,
+        show_envvar=True,
+        allow_from_autoenv=False,
+    )
+    def cli(port, no_auto):
+        click.echo(f"port={port} no_auto={no_auto}")
+
+    result = runner.invoke(cli, ["--no-auto", "1"])
+    assert result.exit_code == 2
+    assert "Error: Missing option '--port' (env var: 'MYAPP_PORT')." in result.output
+
+    result = runner.invoke(cli, ["--port", "not-an-int", "--no-auto", "1"])
+    assert result.exit_code == 2
+    assert (
+        "Error: Invalid value for '--port' (env var: 'MYAPP_PORT'):"
+        " 'not-an-int' is not a valid integer." in result.output
+    )
+
+    result = runner.invoke(cli, ["--port", "8080"])
+    assert result.exit_code == 2
+    assert "Error: Missing option '--no-auto'." in result.output
+
+
 @pytest.mark.parametrize(
     ("envvar", "expected"),
     [
